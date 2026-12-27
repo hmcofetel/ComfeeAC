@@ -1,6 +1,7 @@
 //! Logs the energy counter and works out usage per day and month (same energy.json format as the Python version).
 //! The unit only reports a running total, so usage is the difference between two readings. A break in
 //! logging that crosses midnight cannot be assigned to a day and is kept separately in `gaps`.
+use crate::tariff::{Tariff, TierUse};
 use chrono::{Datelike, NaiveDate, NaiveDateTime, TimeDelta};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs::File, io, path::{Path, PathBuf}};
@@ -23,13 +24,21 @@ struct Data {
     price: Option<u32>, last: Option<Last>,
     #[serde(default)] days: BTreeMap<NaiveDate, f64>, #[serde(default)] gaps: Vec<Gap>,
     #[serde(default)] since: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")] tariff: Option<Tariff>,
+}
+impl Data {
+    /// `price` alone comes from versions before the tiered tariff.
+    fn tariff(&self) -> Tariff { self.tariff.clone().unwrap_or_else(|| Tariff::new(self.price)) }
 }
 #[derive(Serialize)]
-pub struct Row { from: String, to: Option<String>, kwh: f64 }
+pub struct Row { from: String, to: Option<String>, kwh: f64, cost: Option<f64> }
 #[derive(Serialize)]
-pub struct Month { month: String, kwh: f64, estimated: bool }
+pub struct Month { month: String, kwh: f64, cost: Option<f64>, estimated: bool }
 #[derive(Serialize)]
-pub struct Summary { price: Option<u32>, since: Option<String>, date: String, today: f64, month: f64, days: Vec<Row>, months: Vec<Month> }
+pub struct Summary {
+    since: Option<String>, date: String, today: f64, today_cost: Option<f64>, month: f64, month_cost: Option<f64>,
+    days: Vec<Row>, months: Vec<Month>, tariff: Tariff, tiers: Vec<TierUse>,
+}
 
 pub fn write_atomic(path: &Path, text: &str) -> io::Result<()> {
     let tmp = path.with_extension("tmp");
@@ -80,8 +89,8 @@ impl Log {
             self.save(&d)
         })
     }
-    pub fn set_price(&self, price: Option<u32>) -> io::Result<()> {
-        self.locked(|| { let mut d = self.load()?; d.price = price; self.save(&d) })
+    pub fn set_tariff(&self, t: Tariff) -> io::Result<()> {
+        self.locked(|| { let mut d = self.load()?; d.price = t.price; d.tariff = Some(t); self.save(&d) })
     }
     pub fn summary(&self, today: NaiveDate) -> io::Result<Summary> {
         let d = self.locked(|| self.load())?;
@@ -102,16 +111,21 @@ impl Log {
                 t = next;
             }
         }
+        let tariff = d.tariff();
+        let month_kwh = |t: NaiveDate| months.get(&key(t)).map_or(0.0, |m| m.0);
+        let cost = |t: NaiveDate, kwh: f64| tariff.part_cost(kwh, month_kwh(t));
         let mut rows: Vec<(NaiveDate, bool, Row)> = d.days.iter()
-            .map(|(day, k)| (*day, true, Row { from: day.to_string(), to: None, kwh: *k }))
+            .map(|(day, k)| (*day, true, Row { from: day.to_string(), to: None, kwh: *k, cost: cost(*day, *k) }))
             .chain(d.gaps.iter().map(|g| (g.to.date(), false,
-                Row { from: g.from.date().to_string(), to: Some(g.to.date().to_string()), kwh: g.kwh }))).collect();
+                Row { from: g.from.date().to_string(), to: Some(g.to.date().to_string()), kwh: g.kwh, cost: cost(g.to.date(), g.kwh) }))).collect();
         rows.sort_by_key(|r| std::cmp::Reverse((r.0, r.1)));
+        let (used, month) = (d.days.get(&today).copied().unwrap_or(0.0), month_kwh(today));
         Ok(Summary {
-            price: d.price, since: d.since, date: today.to_string(),
-            today: d.days.get(&today).copied().unwrap_or(0.0), month: months.get(&key(today)).map_or(0.0, |m| m.0),
+            since: d.since, date: today.to_string(), today: used, today_cost: cost(today, used),
+            month, month_cost: tariff.month_cost(month), tiers: tariff.tiers(month),
             days: rows.into_iter().map(|r| r.2).collect(),
-            months: months.into_iter().rev().map(|(month, (kwh, estimated))| Month { month, kwh, estimated }).collect(),
+            months: months.into_iter().rev().map(|(month, (kwh, estimated))| Month { month, kwh, cost: tariff.month_cost(kwh), estimated }).collect(),
+            tariff,
         })
     }
 }
@@ -130,9 +144,10 @@ mod tests {
         let l = log("days");
         for (t, w) in [(100.0, at(11, 28, 10, 0)), (100.5, at(11, 28, 12, 0)), (100.5, at(11, 28, 23, 55)), (100.7, at(11, 29, 0, 2)),
             (104.7, at(12, 2, 0, 0)), (105.7, at(12, 2, 9, 0)), (3.0, at(12, 2, 10, 0)), (3.4, at(12, 2, 11, 0))] { l.record(t, w).unwrap(); }
-        l.set_price(Some(3000)).unwrap();
+        l.set_tariff(Tariff::new(Some(3000))).unwrap();
         let s = l.summary(at(12, 2, 0, 0).date()).unwrap();
-        assert_eq!((s.today, s.price), (1.4, Some(3000)));
+        assert_eq!((s.today, s.tariff.price), (1.4, Some(3000)));
+        assert!((s.today_cost.unwrap() - 4200.0).abs() < 1e-6);
         assert_eq!(s.days.iter().map(|r| r.kwh).collect::<Vec<_>>(), [1.4, 4.0, 0.2, 0.5]);
         // same result as the Python version
         assert!((s.months[0].kwh - 2.733950903195924).abs() < 1e-9 && s.months[0].estimated);

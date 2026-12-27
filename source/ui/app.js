@@ -176,20 +176,20 @@ $("form").onsubmit = async e => {
 // ---------- energy ----------
 let usage = null, table = "days";
 const day = (iso, o = { day: "numeric", month: "short" }) => new Date(iso + "T00:00").toLocaleDateString("en-GB", o);
-const cost = kwh => usage.price ? `₫${num(kwh * usage.price, 0)}` : "--";
+const dong = v => v == null ? "--" : `₫${num(v, 0)}`;
 async function loadUsage() {
   try { usage = await invoke("usage"); } catch (e) { return toast(String(e)); }
   $("u-today").textContent = `${num(usage.today, 2)} kWh`;
   $("u-month").textContent = `${num(usage.month, 2)} kWh`;
-  $("u-today-cost").textContent = usage.price ? `about ${cost(usage.today)}` : "";
-  $("u-month-cost").textContent = usage.price ? `about ${cost(usage.month)}` : "";
-  if (document.activeElement !== $("price")) $("price").value = usage.price ? num(usage.price, 0) : "";
+  $("u-today-cost").textContent = usage.today_cost == null ? "" : `about ${dong(usage.today_cost)}`;
+  $("u-month-cost").textContent = usage.month_cost == null ? "" : `about ${dong(usage.month_cost)}`;
   $("note").textContent = (usage.since ? `Recorded since ${day(usage.since.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })}. ` : "")
-    + (usage.price ? "Costs are estimates at one flat price." : "Enter a price to see costs.");
-  bars(); rows();
+    + (usage.month_cost == null ? "Enter a price to see costs." : "Costs are estimates for calendar months, at the prices above.");
+  bars(); rows(); prices();
 }
 function bars() {
   const byDay = Object.fromEntries(usage.days.filter(d => !d.to).map(d => [d.from, d.kwh]));
+  const costs = Object.fromEntries(usage.days.filter(d => !d.to).map(d => [d.from, d.cost]));
   const end = new Date(usage.date + "T12:00"), days = [];
   for (let i = 13; i >= 0; i--) {
     const d = new Date(end); d.setDate(d.getDate() - i);
@@ -199,7 +199,7 @@ function bars() {
   $("bars").replaceChildren(...days.map((d, i) => {
     const v = byDay[d], bar = document.createElement("div");
     bar.className = "bar"; bar.tabIndex = 0;
-    const text = `${day(d)}: ${v == null ? "no record" : `${num(v, 2)} kWh${usage.price ? `, ${cost(v)}` : ""}`}`;
+    const text = `${day(d)}: ${v == null ? "no record" : `${num(v, 2)} kWh${costs[d] == null ? "" : `, ${dong(costs[d])}`}`}`;
     bar.setAttribute("aria-label", text);
     if (v != null) {
       const fill = document.createElement("i");
@@ -223,11 +223,11 @@ function rows() {
   $("t-months").setAttribute("aria-pressed", table === "months");
   $("th-when").textContent = table === "days" ? "Day" : "Month";
   const list = table === "days"
-    ? usage.days.map(d => [d.to ? `${day(d.from)} to ${day(d.to)}` : day(d.from, { weekday: "short", day: "numeric", month: "short" }), d.to && "PC was off, days combined", d.kwh])
-    : usage.months.map(m => [day(m.month + "-01", { month: "long", year: "numeric" }), m.estimated && "partly estimated", m.kwh]);
-  $("rows").replaceChildren(...(list.length ? list : [["Nothing recorded yet", "", null]]).map(([name, note, kwh]) => {
+    ? usage.days.map(d => [d.to ? `${day(d.from)} to ${day(d.to)}` : day(d.from, { weekday: "short", day: "numeric", month: "short" }), d.to && "PC was off, days combined", d.kwh, d.cost])
+    : usage.months.map(m => [day(m.month + "-01", { month: "long", year: "numeric" }), m.estimated && "partly estimated", m.kwh, m.cost]);
+  $("rows").replaceChildren(...(list.length ? list : [["Nothing recorded yet", "", null]]).map(([name, note, kwh, c]) => {
     const tr = document.createElement("tr");
-    for (const t of [name, kwh == null ? "" : num(kwh, 2), kwh == null ? "" : cost(kwh)]) tr.insertCell().textContent = t;
+    for (const t of [name, kwh == null ? "" : num(kwh, 2), kwh == null ? "" : dong(c)]) tr.insertCell().textContent = t;
     if (note) { const s = document.createElement("small"); s.textContent = note; tr.cells[0].append(s); }
     return tr;
   }));
@@ -236,14 +236,66 @@ $("open-usage").onclick = () => { show("usage"); loadUsage(); };
 $("back").onclick = () => show("control");
 $("t-days").onclick = () => { table = "days"; if (usage) rows(); };
 $("t-months").onclick = () => { table = "months"; if (usage) rows(); };
-$("price-form").onsubmit = async e => {
-  e.preventDefault();
-  const text = $("price").value.trim(); // 3000, 3,000 or 3.000
-  if (text && !/^(\d+|\d{1,3}([.,]\d{3})+)$/.test(text)) return toast("Enter a whole number of dong, for example 3000.");
+// ---------- electricity price ----------
+let editing = false; // keeps a refresh from wiping what is being typed
+function prices(force) {
+  const t = usage.tariff;
+  $("p-tiered").setAttribute("aria-pressed", t.tiered);
+  $("p-flat").setAttribute("aria-pressed", !t.tiered);
+  $("tiered-form").hidden = !t.tiered;
+  $("flat-form").hidden = t.tiered;
+  if (editing && !force) return;
+  editing = false;
+  $("price").value = t.price ? num(t.price, 0) : "";
+  $("other").value = t.other || "";
+  $("vat").value = t.vat;
+  $("tiers").replaceChildren(...usage.tiers.map((r, i) => {
+    const tr = document.createElement("tr"), input = document.createElement("input");
+    tr.className = r.kwh > 0 ? "used" : "";
+    tr.insertCell().textContent = r.to ? `${r.from}–${r.to}` : `${r.from}+`;
+    input.value = num(r.price, 0); input.inputMode = "numeric";
+    input.setAttribute("aria-label", `Tier ${i + 1} price`);
+    tr.insertCell().append(input);
+    tr.insertCell().textContent = r.kwh > 0 ? num(r.kwh, 2) : "";
+    tr.insertCell().textContent = r.kwh > 0 ? dong(r.cost) : "";
+    return tr;
+  }));
+  const home = t.other + usage.month;
+  $("tier-note").textContent = t.other
+    ? `Home this month: about ${num(home, 0)} kWh. Tier costs are before VAT.`
+    : "Enter what the rest of your home uses. Without it the unit is charged from the cheapest tier, so costs look too low.";
+}
+const whole = text => { // 3000, 3,000 or 3.000
+  text = text.trim();
+  return /^(\d+|\d{1,3}([.,]\d{3})+)$/.test(text) ? Number(text.replace(/[.,]/g, "")) : NaN;
+};
+const decimal = text => /^\d+([.,]\d+)?$/.test(text.trim()) ? Number(text.trim().replace(",", ".")) : NaN;
+async function saveTariff(change) {
+  if (!usage) return;
   try {
-    await invoke("set_price", { price: text ? Number(text.replace(/[.,]/g, "")) : null });
-    $("price").blur(); toast(""); loadUsage();
-  } catch (err) { toast(String(err)); }
+    await invoke("set_tariff", { tariff: { ...usage.tariff, ...change } });
+    toast(""); editing = false;
+    await loadUsage();
+  } catch (e) { toast(String(e)); }
+}
+for (const id of ["tiered-form", "flat-form"]) $(id).oninput = () => { editing = true; };
+$("p-tiered").onclick = () => saveTariff({ tiered: true });
+$("p-flat").onclick = () => saveTariff({ tiered: false });
+$("tiered-form").onsubmit = e => {
+  e.preventDefault();
+  const other = $("other").value.trim() ? decimal($("other").value) : 0, vat = decimal($("vat").value);
+  const list = [...$("tiers").querySelectorAll("input")].map(i => whole(i.value));
+  if (Number.isNaN(other)) return toast("Enter the rest of your home's use as a number, for example 180.");
+  if (Number.isNaN(vat)) return toast("Enter VAT as a number, for example 8.");
+  if (list.some(Number.isNaN)) return toast("Enter each tier price as a whole number of dong, for example 1901.");
+  saveTariff({ other, vat, prices: list });
+};
+$("evn").onclick = () => saveTariff({ prices: usage.tiers.map(r => r.default_price) });
+$("flat-form").onsubmit = e => {
+  e.preventDefault();
+  const text = $("price").value, price = text.trim() ? whole(text) : null;
+  if (Number.isNaN(price)) return toast("Enter a whole number of dong, for example 3000.");
+  saveTariff({ price });
 };
 
 // ---------- start ----------

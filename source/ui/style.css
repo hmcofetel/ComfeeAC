@@ -106,11 +106,20 @@ input { background: var(--card); border: 1px solid var(--line); border-radius: 1
 .bar b { position: absolute; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .bar em { position: absolute; top: calc(100% + 4px); font-size: 11px; font-style: normal; color: var(--dim); white-space: nowrap; }
 #tip { position: absolute; top: 0; right: 0; font-size: 13px; background: var(--ink); color: var(--bg); padding: 4px 10px; border-radius: 8px; pointer-events: none; }
-#price-form { display: flex; align-items: center; gap: 8px; }
-#price-form label { flex: 1; }
-#price-form input { width: 100px; text-align: right; padding: 8px 10px; }
-#price-form button { background: var(--card); border: 1px solid var(--line); padding: 8px 16px; border-radius: 10px; }
-#price-form button:hover { background: var(--cool-soft); }
+.field { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.field label { flex: 1; }
+.field small { display: block; font-size: 13px; color: var(--dim); }
+.field input, .tiers input { width: 92px; text-align: right; padding: 7px 10px; font-variant-numeric: tabular-nums; }
+.tiers input { width: 78px; }
+.tiers tr.used td { font-weight: 600; }
+.tiers input { font-weight: 400; }
+#tier-note { font-size: 13px; color: var(--dim); margin: 10px 0; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; }
+.actions button, .field button { background: var(--card); border: 1px solid var(--line); padding: 8px 16px; border-radius: 10px; }
+.actions button:hover, .field button:hover { background: var(--cool-soft); }
+.actions .save, .field .save { background: var(--cool); border-color: transparent; color: var(--on); font-weight: 600; }
+.actions .save:hover, .field .save:hover { background: color-mix(in srgb, var(--cool) 88%, var(--ink)); }
+.tabs button { padding: 9px; }
 #note { font-size: 13px; color: var(--dim); margin: 8px 0 14px; }
 .tabs { grid-template-columns: 1fr 1fr; }
 table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }

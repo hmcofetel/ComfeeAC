@@ -6,6 +6,7 @@ A small Windows app that controls a Comfee (Midea) air conditioner directly over
 
 - Power, temperature, mode, fan speed, ECO and Boost
 - Live power draw, daily and monthly energy use, estimated cost
+- Vietnamese tiered electricity prices (EVN, 5 tiers from 1 Nov 2026), or one flat price
 - Light and dark theme
 
 ## Install

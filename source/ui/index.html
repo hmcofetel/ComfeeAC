@@ -85,10 +85,22 @@
     <div id="bars"></div>
     <div id="tip" role="status" hidden></div>
   </section>
-  <form id="price-form">
-    <label for="price">Price per kWh (₫)</label>
-    <input id="price" inputmode="numeric" placeholder="3,000" size="8"><button>Save</button>
-  </form>
+  <section class="tariff" aria-labelledby="tariff-h">
+    <h2 id="tariff-h">Electricity price</h2>
+    <div class="group tabs" role="group" aria-labelledby="tariff-h">
+      <button id="p-tiered">Tiered (EVN)</button><button id="p-flat">One price</button>
+    </div>
+    <form id="tiered-form" novalidate>
+      <div class="field"><label for="other">Everything else at home, kWh per month<small>From your bill, without this unit</small></label><input id="other" inputmode="decimal"></div>
+      <div class="field"><label for="vat">VAT, %</label><input id="vat" inputmode="decimal"></div>
+      <table class="tiers"><thead><tr><th>Tier, kWh</th><th>₫ per kWh</th><th>This unit</th><th>Cost</th></tr></thead><tbody id="tiers"></tbody></table>
+      <p id="tier-note"></p>
+      <div class="actions"><button type="button" id="evn">Reset to EVN prices</button><button class="save">Save</button></div>
+    </form>
+    <form id="flat-form" novalidate>
+      <div class="field"><label for="price">Price per kWh, ₫</label><input id="price" inputmode="numeric" placeholder="3,000"><button class="save">Save</button></div>
+    </form>
+  </section>
   <p id="note"></p>
   <div class="group tabs" role="group" aria-label="Table period">
     <button id="t-days" aria-pressed="true">Daily</button><button id="t-months" aria-pressed="false">Monthly</button>
