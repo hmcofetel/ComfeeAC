@@ -1,0 +1,33 @@
+[package]
+name = "comfee-ac"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Controls a Comfee air conditioner on the home network"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc"] }
+ecb = { version = "0.1", features = ["alloc"] }
+sha2 = "0.10"
+md-5 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+rand = "0.8"
+chrono = { version = "0.4", features = ["serde"] }
+if-addrs = "0.13"
+ureq = { version = "2", features = ["json"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
+
+[workspace]
+resolver = "3"

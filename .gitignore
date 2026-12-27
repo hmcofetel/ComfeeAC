@@ -1,0 +1,11 @@
+# Personal data: access key and energy history
+config.json
+energy*.json
+*.lock
+!source/Cargo.lock
+*.tmp
+*.log
+# Build output (the .exe is attached to Releases)
+*.exe
+target/
+gen/

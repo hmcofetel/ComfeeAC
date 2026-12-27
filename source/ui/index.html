@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comfee AC</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img src="logo.svg" alt="" width="34" height="34">
+  <h1>Comfee AC</h1>
+  <p id="link" role="status">Connecting…</p>
+</header>
+
+<main id="login" hidden>
+  <img src="logo.svg" alt="" width="88" height="88">
+  <h2>Connect your air conditioner</h2>
+  <p>Sign in with the SmartHome (Midea) account that already has this unit. Your password is only sent to Midea and is never saved.</p>
+  <form id="form">
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="off" spellcheck="false" required>
+    <label for="password">SmartHome password</label>
+    <input id="password" type="password" autocomplete="off" required>
+    <button id="signin" class="primary"><span>Connect</span></button>
+  </form>
+</main>
+
+<main id="control" hidden>
+  <section class="dial">
+    <svg id="dial" viewBox="0 0 300 270" role="slider" tabindex="0" aria-label="Target temperature" aria-valuemin="16" aria-valuemax="30">
+      <path id="track"/><path id="fill"/><g id="ticks"></g><circle id="thumb" r="13"/>
+    </svg>
+    <div class="reading">
+      <span id="mode-name"></span>
+      <strong id="target">--</strong>
+      <span id="room"></span>
+    </div>
+    <button id="down" class="round" aria-label="Lower by one degree">−</button>
+    <button id="power" class="round" aria-pressed="false" aria-label="Power">
+      <svg viewBox="0 0 24 24"><path d="M12 3v9M6.8 6.8a7.5 7.5 0 1 0 10.4 0"/></svg>
+    </button>
+    <button id="up" class="round" aria-label="Raise by one degree">+</button>
+  </section>
+
+  <h2 id="mode-h">Mode</h2>
+  <div class="group modes" id="modes" role="group" aria-labelledby="mode-h">
+    <button data-v="2"><svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg>Cool</button>
+    <button data-v="3"><svg viewBox="0 0 24 24"><path d="M12 3.5c3.6 4.4 6 7.2 6 10.5a6 6 0 0 1-12 0c0-3.3 2.4-6.1 6-10.5z"/></svg>Dry</button>
+    <button data-v="5"><svg viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2 2 0 1 1-2 2"/></svg>Fan</button>
+    <button data-v="1"><svg viewBox="0 0 24 24"><path d="M19.5 8A8 8 0 0 0 5 9M4.5 16A8 8 0 0 0 19 15M20 4v4h-4M4 20v-4h4"/></svg>Auto</button>
+  </div>
+
+  <h2 id="fan-h">Fan speed</h2>
+  <div class="group fans" id="fans" role="group" aria-labelledby="fan-h">
+    <button data-v="102">Auto</button><button data-v="20">Silent</button><button data-v="40">Low</button>
+    <button data-v="60">Medium</button><button data-v="80">High</button><button data-v="100">Max</button>
+  </div>
+
+  <div class="extras">
+  <button id="eco" class="extra" aria-pressed="false" hidden>
+    <svg viewBox="0 0 24 24"><path d="M5 19C4 10 10 4.5 20 4.5 20 14 15 20 8 18M5 20c1.5-5 5-8 9-9.5"/></svg>
+    <span>ECO<small id="eco-note"></small></span>
+  </button>
+  <button id="boost" class="extra" aria-pressed="false">
+    <svg viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>
+    <span>Boost<small id="boost-note"></small></span>
+  </button>
+  </div>
+
+  <button id="open-usage" class="power-strip">
+    <span><b id="watts">--</b>Now</span><span><b id="run">--</b>This run</span><span><b id="total">--</b>Total</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+  </button>
+</main>
+
+<main id="usage" hidden>
+  <button id="back" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Energy use</button>
+  <div class="totals">
+    <div>Today<strong id="u-today">--</strong><span id="u-today-cost"></span></div>
+    <div>This month<strong id="u-month">--</strong><span id="u-month-cost"></span></div>
+  </div>
+  <section class="chart" aria-label="Daily use, last 14 days">
+    <h2>Last 14 days, kWh</h2>
+    <div id="bars"></div>
+    <div id="tip" role="status" hidden></div>
+  </section>
+  <form id="price-form">
+    <label for="price">Price per kWh (₫)</label>
+    <input id="price" inputmode="numeric" placeholder="3,000" size="8"><button>Save</button>
+  </form>
+  <p id="note"></p>
+  <div class="group tabs" role="group" aria-label="Table period">
+    <button id="t-days" aria-pressed="true">Daily</button><button id="t-months" aria-pressed="false">Monthly</button>
+  </div>
+  <table><thead><tr><th id="th-when">Day</th><th>kWh</th><th>Cost</th></tr></thead><tbody id="rows"></tbody></table>
+</main>
+<p id="toast" role="alert" hidden></p>
+<script src="app.js"></script>
+</body>
+</html>

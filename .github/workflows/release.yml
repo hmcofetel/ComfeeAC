@@ -1,0 +1,24 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release --locked
+        working-directory: source
+      - run: cargo build --release --locked
+        working-directory: source
+      - run: |
+          cp source/target/release/comfee-ac.exe ComfeeAC.exe
+          sha256sum ComfeeAC.exe > ComfeeAC.exe.sha256
+          gh release create "$GITHUB_REF_NAME" ComfeeAC.exe ComfeeAC.exe.sha256 --verify-tag --title "Comfee AC $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
+        env:
+          GH_TOKEN: ${{ github.token }}
